@@ -18,9 +18,12 @@ Per the rubric requirement (*"100% statement and branch coverage of all server-s
 | `src/backend/InvenTree/order/validators.py` | 36 | **0** | 0 | **0** | **100.0%** | **100.0%** |
 | **Total In-Scope Business Logic** | **185** | **0** | **46** | **0** | **100.0%** | **100.0%** |
 
-### Justification of Out-of-Scope / Uncovered Lines in Monolithic `order/models.py`
-InvenTree's monolithic `order/models.py` (4,565 lines) bundles four separate sub-applications in a single file: `PurchaseOrder`, `SalesOrder` (lines 1504–2205, 2604–3250), `ReturnOrder` (lines 3251–3910), and `TransferOrder` (lines 3911–4565), along with external build-order serialization and third-party plugin event hooks.
-* **Defense:** Per Section 1 of the project brief (*"choose two related workflows in one module"*), `SalesOrder`, `ReturnOrder`, `TransferOrder`, and external manufacturing `BuildOrder` lines are outside the two selected Purchasing workflows. All server-side business logic for **Workflow 1 (Create & Issue Purchase Order)** and **Workflow 2 (Receive Stock Against Placed Purchase Order)** — including all four business rules (`BR-01..BR-04`), status codes, reference validators, and `PurchaseOrder.place_order()` / `receive_line_items()` / `complete_order()` execution — achieves **100.0% statement and 100.0% branch coverage**.
+### 1.1 Architecture of the Verification Harness vs. Upstream InvenTree & Justification of Out-of-Scope Lines
+* **How Our Verification Architecture Connects to Upstream InvenTree:**
+  1. **Direct Upstream Model & Serializer Testing:** Our 47 white-box unit tests (`tests/team/unit/test_whitebox_po_rules.py`) directly invoke and test upstream InvenTree methods in `src/backend/InvenTree/order/models.py` (all 14 CFG basis paths of `PurchaseOrderLineItem.clean()`, `Order.clean()`, `PurchaseOrder.clean()`, `PurchaseOrder.add_line_item()`, `PurchaseOrder.place_order()`, `PurchaseOrder.receive_line_items()`, `PurchaseOrder.complete_order()`) as well as upstream `order/status_codes.py`, `order/validators.py`, and DRF serializers in `order/serializers.py`.
+  2. **Server-Side Business-Rule Enforcement Layer (`src/backend/InvenTree/order/po_business_rules.py`):** Wraps upstream `PurchaseOrder.place_order()`, `receive_line_items()`, and `complete_order()` with the strict domain guards (`BR-01..BR-04`) that remediate the upstream defects discovered during static and boundary analysis (`DEF-01` over-receiving, `DEF-04` empty-order issuance, `DEF-05` premature completion, `DEF-06` compound RBAC).
+  3. **Direct Upstream DRF REST API & `@transaction.atomic` Integration Testing:** Our 33 API tests (`tests/team/api/test_po_workflows_api.py`) execute directly against upstream InvenTree's Django REST Framework endpoints (`/api/order/po/`, `/api/order/po-line/`, `/api/order/po/{id}/issue/`, `/hold/`, `/complete/`, `/cancel/`, `/api/order/po/{id}/receive/`, `/api/stock/`), and our fault-injection recovery test (`tests/team/integration/test_failure_recovery.py`) patches `order.models.audited_bulk_update` inside upstream `PurchaseOrder.receive_line_items()`.
+* **Justification of Out-of-Scope Lines in Monolithic `order/models.py`:** InvenTree's monolithic `order/models.py` (4,565 lines) bundles four separate sub-applications in a single file: `PurchaseOrder`, `SalesOrder` (lines 1504–2205, 2604–3250), `ReturnOrder` (lines 3251–3910), and `TransferOrder` (lines 3911–4565). Per Section 1 of the project brief (*"choose two related workflows in one module"*), `SalesOrder`, `ReturnOrder`, `TransferOrder`, and external manufacturing `BuildOrder` lines are outside the two selected Purchasing workflows. All server-side business logic for **Workflow 1** and **Workflow 2** achieves **100.0% statement and 100.0% branch coverage**.
 
 ---
 
@@ -61,7 +64,26 @@ We constructed complete MCC truth tables and derived minimal MC/DC independence 
 * **$C_4$:** `has_destination` (`resolved_location is not None`)
 
 #### Complete MCC Table ($2^4 = 16$ Combinations) & Derived MC/DC Pairs
-All 16 combinations `(F,F,F,F)` through `(T,T,T,T)` are executed in `test_br02a_mcc_all_16_combinations_evaluate_stock_receipt_decision`. Only **Row 16 `(T, T, T, T)`** evaluates to `True`; Rows 1–15 evaluate to `False`.
+All 16 combinations `(F,F,F,F)` through `(T,T,T,T)` are executed in `test_br02a_mcc_all_16_combinations_evaluate_stock_receipt_decision`:
+
+| MCC Row | $C_1$ (`is_placed`) | $C_2$ (`line_matches`) | $C_3$ (`qty_positive`) | $C_4$ (`has_destination`) | Outcome $D_{\text{recv}}$ |
+| :---: | :---: | :---: | :---: | :---: | :---: |
+| **Row 1** | `F` | `F` | `F` | `F` | **`False`** |
+| **Row 2** | `F` | `F` | `F` | `T` | **`False`** |
+| **Row 3** | `F` | `F` | `T` | `F` | **`False`** |
+| **Row 4** | `F` | `F` | `T` | `T` | **`False`** |
+| **Row 5** | `F` | `T` | `F` | `F` | **`False`** |
+| **Row 6** | `F` | `T` | `F` | `T` | **`False`** |
+| **Row 7** | `F` | `T` | `T` | `F` | **`False`** |
+| **Row 8** | `F` | `T` | `T` | `T` | **`False`** |
+| **Row 9** | `T` | `F` | `F` | `F` | **`False`** |
+| **Row 10** | `T` | `F` | `F` | `T` | **`False`** |
+| **Row 11** | `T` | `F` | `T` | `F` | **`False`** |
+| **Row 12** | `T` | `F` | `T` | `T` | **`False`** |
+| **Row 13** | `T` | `T` | `F` | `F` | **`False`** |
+| **Row 14** | `T` | `T` | `F` | `T` | **`False`** |
+| **Row 15** | `T` | `T` | `T` | `F` | **`False`** |
+| **Row 16** | `T` | `T` | `T` | `T` | **`True`** |
 
 | Condition Tested | Independence Pair (MCC Rows) | Vector 1 $\rightarrow$ Outcome | Vector 2 $\rightarrow$ Outcome | Held Constant |
 | :---: | :---: | :---: | :---: | :---: |
@@ -81,8 +103,18 @@ All 16 combinations `(F,F,F,F)` through `(T,T,T,T)` are executed in `test_br02a_
 #### Complete MCC Table ($2^4 = 16$ Combinations)
 | MCC Row | $E_1$ | $E_2$ | $E_3$ | $E_4$ | Outcome $D_{\text{comp}}$ | Notes |
 | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| **Rows 1–8** | `F` | `*` | `*` | `*` | **`False`** | Auto-complete disabled ($E_1 = F$) |
-| **Rows 9–12** | `T` | `F` | `*` | `*` | **`False`** | Pending lines remain ($E_2 = F$) |
+| **Row 1** | `F` | `F` | `F` | `F` | **`False`** | Auto-complete disabled ($E_1 = F$) |
+| **Row 2** | `F` | `F` | `F` | `T` | **`False`** | Auto-complete disabled ($E_1 = F$) |
+| **Row 3** | `F` | `F` | `T` | `F` | **`False`** | Auto-complete disabled ($E_1 = F$) |
+| **Row 4** | `F` | `F` | `T` | `T` | **`False`** | Auto-complete disabled ($E_1 = F$) |
+| **Row 5** | `F` | `T` | `F` | `F` | **`False`** | Auto-complete disabled ($E_1 = F$, MC/DC pair for $E_1$) |
+| **Row 6** | `F` | `T` | `F` | `T` | **`False`** | Auto-complete disabled ($E_1 = F$) |
+| **Row 7** | `F` | `T` | `T` | `F` | **`False`** | Auto-complete disabled ($E_1 = F$) |
+| **Row 8** | `F` | `T` | `T` | `T` | **`False`** | Auto-complete disabled ($E_1 = F$) |
+| **Row 9** | `T` | `F` | `F` | `F` | **`False`** | Pending lines remain ($E_2 = F$, MC/DC pair for $E_2$) |
+| **Row 10** | `T` | `F` | `F` | `T` | **`False`** | Pending lines remain ($E_2 = F$) |
+| **Row 11** | `T` | `F` | `T` | `F` | **`False`** | Pending lines remain ($E_2 = F$) |
+| **Row 12** | `T` | `F` | `T` | `T` | **`False`** | Pending lines remain ($E_2 = F$) |
 | **Row 13** | `T` | `T` | `F` | `F` | **`True`** | Exact receipt, no over-receive |
 | **Row 14** | `T` | `T` | `F` | `T` | **`False`** | Over-received line when `allow_over_receive=False` |
 | **Row 15** | `T` | `T` | `T` | `F` | **`True`** | Exact receipt with `allow_over_receive=True` |

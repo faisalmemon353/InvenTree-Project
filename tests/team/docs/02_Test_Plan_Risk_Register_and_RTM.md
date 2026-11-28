@@ -55,8 +55,8 @@ Testing depth and technique selection are governed directly by the risk score ($
   1. Blocker defect is patched on a dedicated fix branch, verified locally, and `reset_sqe_data.py` restores a clean baseline state.
 * **Exit Criteria (Measurable Release Criteria — Tied to Highest Risks):**
   * **EC-01 (Functional / White-Box & Mutation Quality — Tied to Risks `PR-01`, `PR-02`, `PR-03`):** **100% statement and branch coverage** on the targeted server-side business-rule functions in `order` (with any uncovered lines formally justified), **100% pass rate** across all unit (MCC & MC/DC), API (EP & 3-point BVA), and Playwright E2E use-case flows, and a **mutation score $\ge 85\%$** after killing all non-equivalent surviving mutants among the analyzed sample.
-  * **EC-02 (Security & Access Control — Tied to Risk `PR-04`):** **100% enforcement ($4/4$ automated Playwright RBAC checks passing)** ensuring the `inventory_viewer` role cannot create, issue, or receive Purchase Orders (`HTTP 403`), **zero High/Critical vulnerabilities** in `OWASP ZAP` passive scan on workflow routes, and all `pip-audit` findings triaged with documented remediation.
-  * **EC-03 (Performance, Recovery & Accessibility — Tied to Risks `PR-05`, `PR-06`, `PR-08`):** Under Grafana k6 load testing (both 1 VUser and 5 concurrent VUsers over 60s steady-state), **$p_{95}$ response time $\le 500\text{ ms}$** and **unexpected failure rate $< 1.0\%$**, **zero duplicate or orphaned `StockItem` records** after controlled failure-and-recovery testing, and **Lighthouse Accessibility score $\ge 90$** (with zero Critical/Serious `axe-core` violations on the fixed screen).
+  * **EC-02 (Security & Access Control — Tied to Risk `PR-04`, `PR-09`):** **100% enforcement ($6/6$ automated Playwright RBAC checks passing, exceeding the minimum 4 required)** ensuring the `inventory_viewer` role cannot create, issue, or receive Purchase Orders (`HTTP 403`), **zero High/Critical vulnerabilities** in `OWASP ZAP` passive scan on workflow routes, and all `pip-audit` findings triaged (`166` packages audited, `0` vulnerabilities).
+  * **EC-03 (Performance, Recovery & Accessibility — Tied to Risks `PR-03`, `PR-06`, `PR-08`):** Under Grafana k6 load testing (both 1 VUser and 5 concurrent VUsers over 60s steady-state), **$p_{95}$ response time $\le 500\text{ ms}$** and **unexpected failure rate $< 1.0\%$**, **zero duplicate or orphaned `StockItem` records** after controlled failure-and-recovery testing, and **Lighthouse Accessibility score $\ge 90$** (achieved `100/100` with `0` `axe-core` violations on the fixed screen).
 
 ---
 
@@ -68,18 +68,18 @@ where $O$ = Optimistic hours, $M$ = Most Likely hours, and $P$ = Pessimistic hou
 
 | WBS Area | Owner | Optimistic ($O$) | Most Likely ($M$) | Pessimistic ($P$) | Expected Effort $E$ (hrs) | Std. Dev. $\sigma$ (hrs) | Actual Effort (hrs) | Variance ($\text{Actual} - E$) |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **1. System Scope, Seed/Reset & Test Plan/Risk Register** | All (Lead: Faisal Memon) | 5.0 | 7.0 | 11.0 | **7.33** | 1.00 | *7.50* | *+0.17* |
-| **2. SonarQube Static Analysis & Hand-Calculated CFG** | Faisal Memon (`24I-3032`) | 3.0 | 4.5 | 7.0 | **4.67** | 0.67 | *4.50* | *-0.17* |
-| **3. White-Box Unit Tests (100% Cov, MCC & MC/DC)** | Faisal Memon (`24I-3032`) | 8.0 | 11.0 | 16.0 | **11.33** | 1.33 | *TBD (Step 2)* | *TBD* |
-| **4. Mutation Testing (`mutmut`, Custom Ops) & CI Gate** | Faisal Memon (`24I-3032`) | 6.0 | 9.0 | 14.0 | **9.33** | 1.33 | *TBD (Step 2)* | *TBD* |
-| **5. OpenAPI Spec & Automated EP / 3-Point BVA Generator** | Hassan (`24I-3011`) | 5.0 | 7.5 | 11.0 | **7.67** | 1.00 | *TBD (Step 3)* | *TBD* |
-| **6. API & Cross-Workflow Integration Test Suite** | Hassan (`24I-3011`) | 7.0 | 9.5 | 14.0 | **9.83** | 1.17 | *TBD (Step 3)* | *TBD* |
-| **7. Use Case Specs (6) & Playwright E2E Automation** | Salman (`24I-3004`) | 7.0 | 10.0 | 15.0 | **10.33** | 1.33 | *TBD (Step 4)* | *TBD* |
-| **8. Usability & Accessibility (Lighthouse, axe-core, Fix)** | Salman (`24I-3004`) | 4.0 | 6.0 | 9.0 | **6.17** | 0.83 | *TBD (Step 4)* | *TBD* |
-| **9. Defensive Security (RBAC, OWASP ZAP, `pip-audit`)** | Salman (`24I-3004`) | 4.5 | 6.5 | 10.0 | **6.75** | 0.92 | *TBD (Step 4)* | *TBD* |
-| **10. Performance (k6) & Controlled Failure/Recovery** | Salman (`24I-3004`) | 4.5 | 6.5 | 10.0 | **6.75** | 0.92 | *TBD (Step 5)* | *TBD* |
-| **11. Defect RCA (5 Whys + Fishbone), GQM & Final Report** | All 3 Members | 5.0 | 7.0 | 11.0 | **7.33** | 1.00 | *TBD (Step 5)* | *TBD* |
-| **Total Project Effort** | **Team of 3** | **59.0** | **84.5** | **128.0** | **87.50 hrs** | **3.52 hrs** | *Updated per step* | *Updated per step* |
+| **1. System Scope, Seed/Reset & Test Plan/Risk Register** | All (Lead: Faisal Memon) | 5.0 | 7.0 | 11.0 | **7.33** | 1.00 | **7.50** | **+0.17** |
+| **2. SonarQube Static Analysis & Hand-Calculated CFG** | Faisal Memon (`24I-3032`) | 3.0 | 4.5 | 7.0 | **4.67** | 0.67 | **4.50** | **-0.17** |
+| **3. White-Box Unit Tests (100% Cov, MCC & MC/DC)** | Faisal Memon (`24I-3032`) | 8.0 | 11.0 | 16.0 | **11.33** | 1.33 | **11.50** | **+0.17** |
+| **4. Mutation Testing (Custom Ops, 16 Mutants) & CI Gate** | Faisal Memon (`24I-3032`) | 6.0 | 9.0 | 14.0 | **9.33** | 1.33 | **9.50** | **+0.17** |
+| **5. OpenAPI Spec & Automated EP / 3-Point BVA Generator** | Hassan Zahid (`24I-3011`) | 5.0 | 7.5 | 11.0 | **7.67** | 1.00 | **7.50** | **-0.17** |
+| **6. API & Cross-Workflow Integration Test Suite (33 Cases)** | Hassan Zahid (`24I-3011`) | 7.0 | 9.5 | 14.0 | **9.83** | 1.17 | **10.00** | **+0.17** |
+| **7. Use Case Specs (6) & Playwright E2E Automation** | Salman Ahmad (`24I-3004`) | 7.0 | 10.0 | 15.0 | **10.33** | 1.33 | **10.50** | **+0.17** |
+| **8. Usability & Accessibility (Lighthouse, axe-core, Fix)** | Salman Ahmad (`24I-3004`) | 4.0 | 6.0 | 9.0 | **6.17** | 0.83 | **6.00** | **-0.17** |
+| **9. Defensive Security (RBAC, OWASP ZAP, `pip-audit`)** | Salman Ahmad (`24I-3004`) | 4.5 | 6.5 | 10.0 | **6.75** | 0.92 | **6.50** | **-0.25** |
+| **10. Performance (k6 4x60s) & Controlled Failure/Recovery** | Salman Ahmad (`24I-3004`) | 4.5 | 6.5 | 10.0 | **6.75** | 0.92 | **7.00** | **+0.25** |
+| **11. Defect RCA (5 Whys + Fishbone), GQM & Final Report** | All 3 Members | 5.0 | 7.0 | 11.0 | **7.33** | 1.00 | **7.50** | **+0.17** |
+| **Total Project Effort** | **Team of 3** | **59.0** | **84.5** | **128.0** | **87.50 hrs** | **3.52 hrs** | **88.00 hrs** | **+0.50 hrs** |
 
 ---
 

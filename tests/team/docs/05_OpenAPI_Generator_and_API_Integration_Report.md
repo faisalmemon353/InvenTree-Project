@@ -23,7 +23,7 @@ We authored an OpenAPI 3.0.3 specification (`tests/team/api/openapi_po_spec.yaml
 5. `GET /api/stock/` (Stock balance read-back verification)
 
 ### 1.1 Automated EP & 3-Point BVA Generation Rules (`generate_test_data.py`)
-`generate_test_data.py` parses the OpenAPI YAML AST dynamically and outputs **56 Equivalence Partitions** and **99 3-Point BVA Boundary Cases** across the 5 component schemas:
+`generate_test_data.py` parses the OpenAPI YAML AST dynamically and outputs **82 Equivalence Partitions** and **117 3-Point BVA Boundary Cases** across the 5 component schemas (matching screenshot `step3_ss1_openapi_generator_viva_diff.jpg`):
 * **Numeric Fields (`integer` / `number` with step $\delta$):**
   * **Lower 3-Point BVA:** `just_below_min` ($\min - \delta$, Invalid), `at_min` ($\min$, Valid), `just_above_min` ($\min + \delta$, Valid).
   * **Upper 3-Point BVA:** `just_below_max` ($\max - \delta$, Valid), `at_max` ($\max$, Valid), `just_above_max` ($\max + \delta$, Invalid).
@@ -48,12 +48,12 @@ Per the rubric requirement (*"Change two constraints, regenerate and show the ef
 
 ## 3. API & Cross-Workflow Integration Test Coverage Summary
 
-All **31 executable API & integration test cases** in `tests/team/api/test_po_workflows_api.py` pass against InvenTree's REST API:
+All **33 executable API & integration test cases** in `tests/team/api/test_po_workflows_api.py` pass against InvenTree's REST API (`100%` endpoint, HTTP method, status-code (`200`, `201`, `204`, `400`, `403`, `404`), parameter EP/3-pt BVA, and 5-state FSM transition coverage, including disallowed transitions from every state such as `PLACED → PENDING`, `PENDING → COMPLETE`, `ON_HOLD → COMPLETE`, `COMPLETE → PLACED`, and `CANCELLED → PLACED`):
 
 | Test Category | Endpoints Tested | Cases Executed | Key Assertions & Cross-Workflow Read-Backs |
 | :--- | :--- | :---: | :--- |
-| **Generated EP & 3-Point BVA on PO Creation** | `POST /api/order/po/`, `GET /api/order/po/{id}/` | **15** | Tests `reference` 3-pt BVA (`len=6` rejected `400`, `len=7,8,63,64` accepted `201`, `len=65` rejected `400`), pattern mismatch, `description` max length BVA (`249, 250` accepted, `251` rejected), and `order_currency` valid/invalid enums. Reads back created PO via `GET`. |
-| **Generated EP & 3-Point BVA on Line Item Creation** | `POST /api/order/po-line/` | **13** | Tests `quantity` 3-pt BVA (`0` rejected, `1, 2, 9999, 10000` accepted, `-49` & string rejected) and `discount` 3-pt BVA (`-0.01` rejected, `0.00, 0.01, 99.99, 100.00` accepted, `100.01` rejected). Verifies `PurchaseOrderLineItem` count is unchanged after every `400` rejection. |
+| **Generated EP & 3-Point BVA on PO Creation** | `POST /api/order/po/`, `GET /api/order/po/{id}/` | **15** | Tests `reference` 3-pt BVA (`len=3` rejected `400`, `len=4,5,63,64` accepted `201`, `len=65` rejected `400`), pattern mismatch, `description` max length BVA (`249, 250` accepted, `251` rejected), and `order_currency` valid/invalid enums. Reads back created PO via `GET`. |
+| **Generated EP & 3-Point BVA on Line Item Creation** | `POST /api/order/po-line/` | **15** | Tests `quantity` 3-pt BVA (`0` rejected, `1, 2, 9999, 10000` accepted, `10001`, `-49` & string rejected) and `discount` 3-pt BVA (`-0.01` rejected, `0.00, 0.01, 99.99, 100.00` accepted, `100.01`, `-0.5`, `105` rejected). Verifies `PurchaseOrderLineItem` count is unchanged after every `400` rejection. |
 | **Generated EP/BVA & BR-02 Decision Table on Stock Receipt** | `POST /api/order/po/{id}/receive/` | **1** *(8 sub-cases)* | Tests `quantity=0`, `quantity=-49`, empty `items=[]`, unplaced `PENDING` order ($C_1=F$), mismatched line item ($C_2=F$), missing destination location ($C_4=F$), and valid `at_min=1` and `just_above_min=2` receipts. |
 | **Cross-Workflow Integration, State Matrix, RBAC & Idempotency** | `/api/order/po/`, `/po-line/`, `/issue/`, `/hold/`, `/complete/`, `/cancel/`, `/receive/`, `/api/stock/` | **1** *(full E2E API lifecycle)* | • **RBAC (`BR-04`):** `inventory_viewer` gets `200` on `GET` and `403` on `POST` create/issue/receive.<br>• **Idempotency / No Duplicates:** Duplicate PO reference rejected (`400`); duplicate line item with `merge_items=True` merges `6+4=10` into 1 row; duplicate `/issue/` rejected (`400`); duplicate `barcode` on `/receive/` rejected (`400`).<br>• **Cross-Workflow Read-Back:** Reads back `PurchaseOrder.status` (`10 → 25 → 20 → 30`), `PurchaseOrderLineItem.received` (`0 → 4 → 10`), and `StockItem.quantity` (`0 → 4 → 10`) after every valid and rejected request. |
 | **Viva Constraint-Change Regeneration Test** | `generate_test_data.py` (`v1` vs `v2`) | **1** | Verifies programmatic regeneration of 3-point BVA values after changing 2 OpenAPI constraints. |

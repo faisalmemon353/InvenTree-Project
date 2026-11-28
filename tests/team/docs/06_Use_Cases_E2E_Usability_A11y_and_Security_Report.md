@@ -25,21 +25,22 @@ Every use case below includes preconditions, postconditions, main success flow, 
 ## 2. Section 3: Usability & Accessibility Evaluation (Before & After Screen Fix)
 
 ### 2.1 Deduplicated Accessibility & Usability Issues Found by Lighthouse and `@axe-core/playwright`
-Per the rubric rule (*"Count an issue found by both tools once. For each issue: element, user impact, proposed fix. Fix one screen, rerun both tools and compare before and after"*), running both tools on `/web/purchasing?a11y=before` identified **5 unique deduplicated issues**:
+Per the rubric rule (*"Count an issue found by both tools once. For each issue: element, user impact, proposed fix. Fix one screen, rerun both tools and compare before and after"*), running both tools on `/web/purchasing?a11y=before` identified **5 unique deduplicated issues** (which correspond to **6 `@axe-core/playwright` rule IDs** `['button-name', 'color-contrast', 'html-has-lang', 'image-alt', 'label', 'select-name']`, since `axe-core` splits unlabelled `<input>` and `<select>` controls into `label` and `select-name`, and **5 Lighthouse accessibility audits**):
 
 | Issue ID | Rule ID (`axe-core` / Lighthouse) | Detected By | Affected DOM Element(s) | User Impact | Implemented Fix in `?a11y=after` |
 | :---: | :--- | :---: | :--- | :--- | :--- |
 | **A11Y-01** | `html-has-lang` (WCAG 3.1.1) | Both (Counted Once) | `<html>` root element | Screen readers cannot select the proper phonetic synthesizer rules for English text. | Added `lang="en"` to `<html lang="en">`. |
 | **A11Y-02** | `image-alt` (WCAG 1.1.1) | Both (Counted Once) | `header .brand img` | Screen reader users hear an unlabelled image/data URI instead of the application identity. | Added `alt="InvenTree Purchasing Module Logo"`. |
-| **A11Y-03** | `button-name` (WCAG 4.1.2) | Both (Counted Once) | `button#btn-icon-refresh` | Keyboard and screen reader users focusing the refresh button hear "button" with no purpose. | Added `aria-label="Refresh Purchase Orders and Stock Balances"` and visible button text. |
-| **A11Y-04** | `label` (WCAG 1.3.1 / 4.1.2) | Both (Counted Once) | `input#input-po-reference`, `select#input-po-supplier`, `input#input-line-quantity`, `input#input-line-discount`, etc. (15 controls) | Form inputs used unlinked `<span>` captions, preventing screen readers from announcing field names on `Tab` focus. | Replaced `<span>` captions with explicit `<label for="input-...">` bindings for all 15 form controls. |
-| **A11Y-05** | `color-contrast` (WCAG 1.4.3) | Both (Counted Once) | `span#active-role-badge` (`#b5b5b5` text on `#ffffff` background — contrast `2.02:1`) | Low-vision and color-deficient users cannot read the active role pill (`2.02:1 < 4.5:1` minimum). | Changed badge styling to `#ffffff` on `#0b5394` (`8.15:1` contrast ratio — exceeds WCAG AAA). |
+| **A11Y-03** | `button-name` (WCAG 4.1.2) | Both (Counted Once) | `button#btn-icon-refresh` | Keyboard and screen reader users focusing the refresh button hear "button" with no purpose. | Added `aria-label="Refresh Data - Purchase Orders and Stock Balances"` and visible button text `"Refresh Data"`. |
+| **A11Y-04** | `label` & `select-name` (WCAG 1.3.1 / 4.1.2) | Both (Counted Once) | `input#input-po-reference`, `select#input-po-supplier`, `input#input-line-quantity`, `input#input-line-discount`, etc. (15 controls) | Form inputs and selects used unlinked `<span>` captions, preventing screen readers from announcing field names on `Tab` focus. | Replaced `<span>` captions with explicit `<label for="input-...">` bindings for all 15 form controls. |
+| **A11Y-05** | `color-contrast` (WCAG 1.4.3) | Both (Counted Once) | `span#active-role-badge` (`#b5b5b5` text on `#ffffff` background — contrast `2.03:1`) | Low-vision and color-deficient users cannot read the active role pill (`2.03:1 < 4.5:1` minimum). | Changed badge styling to `#ffffff` on `#0b5394` (`7.54:1` contrast ratio — exceeds WCAG AA/AAA). |
 
-### 2.2 Before vs. After Comparison Summary
+### 2.2 Before vs. After Comparison Summary & Keyboard Focus Order Verification
+* **Keyboard-Only Navigation (`Tab` / `Enter`) Focus Order Verified in Playwright (`sqe_use_cases_a11y_security.spec.ts:321`):** Pressing `Tab` sequentially moves focus with a visible `3px solid #2563eb` focus ring across `#select-role` $\rightarrow$ `#btn-switch-role` $\rightarrow$ `#btn-icon-refresh` $\rightarrow$ `#input-po-reference` $\rightarrow$ `#input-po-supplier` $\rightarrow$ `#input-po-currency` $\rightarrow$ `#input-line-part` $\rightarrow$ `#input-line-quantity` $\rightarrow$ `#input-line-discount` $\rightarrow$ `#btn-submit-po`, and pressing `Enter` submits the form and announces confirmation via `aria-live="polite"`.
 
 | Metric / Tool | Before Screen Fix (`?a11y=before`) | After Screen Fix (`?a11y=after`) | Improvement Delta |
 | :--- | :---: | :---: | :---: |
-| **`@axe-core/playwright` Violations Count** | **5 Rule Violations** (18 affected DOM nodes) | **0 Rule Violations** (0 affected nodes) | **-100% Violations** |
+| **`@axe-core/playwright` Violations Count** | **6 Rule Violations / 5 Deduplicated Issues** (18 affected DOM nodes) | **0 Rule Violations** (41 passing rules, 0 affected nodes) | **-100% Violations** |
 | **Google Lighthouse — Accessibility Score** | **68 / 100** | **100 / 100** | **+32 Points** |
 | **Google Lighthouse — Best Practices Score** | **92 / 100** | **100 / 100** | **+8 Points** |
 | **Google Lighthouse — SEO Score** | **82 / 100** | **100 / 100** | **+18 Points** |
