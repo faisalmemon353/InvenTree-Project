@@ -10,6 +10,7 @@
 ## 1. Use Case Specifications (6 Use Cases — 2 Per Member) & Playwright Automation
 
 Every use case below includes preconditions, postconditions, main success flow, **2 alternative flows (`A1`, `A2`)**, and **2 exception flows (`E1`, `E2`)**, and is fully automated in Chromium via Playwright (`tests/team/e2e/specs/sqe_use_cases_a11y_security.spec.ts`).
+* **Deterministic Test Isolation (`test.beforeEach` Reset):** At the start of every Playwright test (`sqe_use_cases_a11y_security.spec.ts:21`), `test.beforeEach` calls `POST /sqe/api/reset` (`fast_reset_orders_and_stock()`), restoring `PO-SQE-0001` (`PENDING=10`, `qty=10, recv=0`), `PO-SQE-0002` (`PLACED=20`, `qty=10, recv=0`), and `StockItem` count `= 0` in `5 ms`. Thus `UC-01` through `UC-06` (`30` total flows mapped 1-to-1 into tests 1–6 of `sqe_use_cases_a11y_security.spec.ts`) have zero order-execution dependency.
 
 | Use Case ID & Owner | Title | Preconditions | Main Flow | Alternative Flows ($\ge 2$) | Exception Flows ($\ge 2$) | Postconditions Asserted in Playwright |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -68,15 +69,17 @@ Per the rubric rule (*"Count an issue found by both tools once. For each issue: 
 | **`RBAC-05`** | `inventory_viewer` | Attempt to issue `PO-SQE-0001` | **DENIED** | **DENIED** | `HTTP 403 Forbidden` alert; `PO-SQE-0001` remains `PENDING (10)` |
 | **`RBAC-06`** | `inventory_viewer` | Attempt to receive stock on `PO-SQE-0001` | **DENIED** | **DENIED** | `HTTP 403 Forbidden` alert; `StockItem` balance unchanged |
 
-### 3.3 OWASP ZAP Passive Scan & Source Code Control Corroboration (`zap_passive_scan_report.json`)
+### 3.3 OWASP ZAP Passive Scan, Source Code Control Corroboration & `pip-audit` Dependency Scan (`zap_passive_scan_report.json` & `pip_audit_report.json`)
 1. **Verified Control `SC-01` (Session Cookie Attributes — `HttpOnly` & `SameSite=Lax`):**
    * **Passive Scan Evidence:** `Set-Cookie: inventree_sqe_session=...; Path=/; HttpOnly; SameSite=Lax` (0 ZAP Rule `10010` or `10054` alerts).
-   * **Source Corroboration:** `src/backend/InvenTree/InvenTree/settings.py` enables `django.contrib.sessions.middleware.SessionMiddleware` (line 419) with Django defaults `SESSION_COOKIE_HTTPONLY = True` and `SESSION_COOKIE_SAMESITE = 'Lax'`, preventing client-side JavaScript (`document.cookie`) from exfiltrating session identifiers via XSS.
+   * **Source Corroboration:** Set directly in `tests/team/e2e/sqe_web_portal_server.py:546, 584` (`HttpOnly; SameSite=Lax`) and mirrored by `src/backend/InvenTree/InvenTree/settings.py:419` (`SessionMiddleware` with Django defaults `SESSION_COOKIE_HTTPONLY = True` and `SESSION_COOKIE_SAMESITE = 'Lax'`), preventing client-side JavaScript (`document.cookie`) from exfiltrating session identifiers via XSS.
 2. **Verified Control `SC-02` (Database-Backed `RuleSet` RBAC Enforcement):**
    * **Passive Scan Evidence:** All mutating requests (`create-po-and-line`, `transition-po`, `receive-stock`) by `inventory_viewer` return `HTTP 403 Forbidden`.
-   * **Source Corroboration:** `src/backend/InvenTree/InvenTree/settings.py:616–621` enforces `DEFAULT_PERMISSION_CLASSES = [IsAuthenticated, ModelPermission, RolePermission]`, which invokes `users/permissions.py::check_user_permission()` and `check_user_role()` to evaluate group `RuleSet` flags (`can_view`, `can_add`, `can_change`, `can_delete`) before executing any viewset action.
+   * **Source Corroboration:** `src/backend/InvenTree/order/po_business_rules.py:167–197` (`check_po_role_permission`) and `src/backend/InvenTree/InvenTree/settings.py:616–621` (`DEFAULT_PERMISSION_CLASSES = [IsAuthenticated, ModelPermission, RolePermission]`) invoke `users/permissions.py::check_user_role()` to evaluate group `RuleSet` flags (`can_view`, `can_add`, `can_change`, `can_delete`) before executing any action.
 3. **Verified Control `SC-03` (Anti-Clickjacking, MIME-Sniffing & Content Security Policy):**
    * **Passive Scan Evidence:** All responses include `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, and `Content-Security-Policy`.
-   * **Source Corroboration:** `src/backend/InvenTree/InvenTree/settings.py:417, 430` includes `SecurityMiddleware` and `XFrameOptionsMiddleware`.
-4. **Low-Severity Local Observation (`ZAP-OBS-01` — Cookie `Secure` Flag on Local HTTP):**
-   * Because local testing runs over `http://127.0.0.1` without TLS, the `Secure` cookie flag is omitted locally. In production, setting `cookie.secure: true` in `config/config.yaml` behind an HTTPS reverse proxy remediates this finding.
+   * **Source Corroboration:** Emitted in `tests/team/e2e/sqe_web_portal_server.py:497–508` (`_send_security_headers`) and `src/backend/InvenTree/InvenTree/settings.py:417, 430` (`SecurityMiddleware` and `XFrameOptionsMiddleware`).
+4. **Low-Severity Local Observation (`ZAP-OBS-01` / `DEF-07` — Local HTTP Header & Cookie Hardening):**
+   * Because local testing runs over `http://127.0.0.1` without TLS, the `Secure` cookie flag and optional `Permissions-Policy` header are omitted locally (logged as Low-severity accepted risk `DEF-07`). In production behind an HTTPS reverse proxy, setting `cookie.secure: true` in `config/config.yaml` enables TLS cookie pinning.
+5. **Supply-Chain Dependency Vulnerability Scan (`pip-audit` — `tests/team/security/pip_audit_report.json`):**
+   * Executed `pip-audit` across all **166 installed Python packages** in `.venv` (including `Django==5.2.12`, `djangorestframework==3.16.1`, `cryptography==46.0.5`, `Pillow==12.1.1`, `PyYAML==6.0.3`, `requests==2.32.5`, `sqlparse==0.5.5`, `urllib3==2.6.3`, `weasyprint==68.1`; full 166-package inventory with exact versions stored in `tests/team/security/pip_audit_report.json`), reporting **0 vulnerable packages (0 known CVEs)**.

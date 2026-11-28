@@ -67,14 +67,14 @@ Per the rubric requirement (*"Report endpoint weaknesses"*), our systematic EP, 
 1. **Endpoint Weakness `EW-01` (Misleading DRF Field Constraint vs. Custom Validator on `quantity`):**
    * **Affected Endpoint & Source:** `POST /api/order/po-line/` (`order/serializers.py:656` `PurchaseOrderLineItemSerializer.quantity = serializers.FloatField(min_value=0, required=True)`) and `POST /api/order/po/{id}/receive/` (`order/serializers.py:890` `min_value=Decimal(0)`).
    * **Finding:** The DRF serializer field declaration sets `min_value=0` (which exports `minimum: 0` in auto-generated DRF Spectacular schemas), even though the custom validator `validate_quantity()` at lines 660 and 895 immediately rejects `0` with `"Quantity must be greater than zero"`. Additionally, there is no upper-bound validator on `PurchaseOrderLineItemSerializer.quantity`, allowing arbitrarily large floats (`1e12`) unless constrained by the OpenAPI schema.
-   * **Linked Risk:** `PR-02` (Boundary / Financial Integrity).
+   * **Linked Risk & Severity:** `PR-02` (Boundary / Financial Integrity) | **Severity:** Medium (`P2`) | **Remediation:** Enforced `min=1, max=10000` in `openapi_po_spec.yaml` and `validate_line_item_limits()` in `order/po_business_rules.py`.
 
 2. **Endpoint Weakness `EW-02` (Unrestricted Over-Receiving on `POST /api/order/po/{id}/receive/`):**
    * **Affected Endpoint & Source:** `POST /api/order/po/{id}/receive/` (`order/models.py:1237` `line.received += quantity`).
    * **Finding:** Upstream `PurchaseOrderReceiveSerializer` and `PurchaseOrder.receive_line_items()` check `quantity > 0` but do **not** enforce an upper bound comparing `line.received + quantity` against `line.quantity` (nor provide an `allow_over_receive` guard flag). A warehouse client sending `quantity = 1000` against an ordered line of `10` silently creates a `StockItem` of `1000` units and auto-completes the Purchase Order. Our server-side business rule `execute_receive_purchase_order_line()` in `order/po_business_rules.py` remedies this by enforcing `new_received <= line.quantity` unless `allow_over_receive=True`.
-   * **Linked Risk:** `PR-02` & `PR-03` (Inventory Ledger Divergence).
+   * **Linked Risk & Severity:** `PR-02` & `PR-03` (Inventory Ledger Divergence) | **Severity:** High (`P1`, logged as `DEF-01`) | **Remediation:** Fixed in `execute_receive_purchase_order_line()` (`order/po_business_rules.py:241`).
 
 3. **Endpoint Weakness `EW-03` (Non-Standard `HTTP 201 Created` Status Code on FSM State-Transition Endpoints):**
    * **Affected Endpoints & Source:** `POST /api/order/po/{id}/issue/`, `/hold/`, `/complete/`, `/cancel/` (`order/api.py:414–423` `transition_options = {'place_order': {'name': 'issue', 'return_code': 201}, ...}`).
    * **Finding:** Even though these endpoints mutate the `status` field of an existing `PurchaseOrder` resource without creating a new resource URI (which under RFC 9110 REST semantics should return `HTTP 200 OK`), they return `HTTP 201 Created` (acknowledged in upstream code comment `# TODO @matmair remove legacy return codes`).
-   * **Linked Risk:** `PR-01` (API Contract Consistency).
+   * **Linked Risk & Severity:** `PR-01` (State Transition API Contract Consistency) | **Severity:** Low (`P3`) | **Remediation:** Documented in `openapi_po_spec.yaml` (`200` / `201` accepted) and normalized to `HTTP 200 OK` in `/sqe/api/transition-po`.

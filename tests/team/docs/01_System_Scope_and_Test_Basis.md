@@ -88,8 +88,8 @@ Every requirement is derived directly from InvenTree's official documentation an
   * $C_2$: `line_item.order == order` (the line item belongs to the target `PurchaseOrder`)
   * $C_3$: `quantity > 0` (the received quantity is strictly positive)
   * $C_4$: `destination_location is not None` (a valid `StockLocation` is provided directly or inherited from line/order)
-  * $C_5$: `PURCHASEORDER_AUTO_COMPLETE == True` (global setting enabled)
-  * $C_6$: `order.pending_line_count == 0` (all line items on the order now have `received >= quantity`)
+  * $C_5$: `PURCHASEORDER_AUTO_COMPLETE == True` (`E1`: global auto-complete setting enabled)
+  * $C_6$: `order.pending_line_count == 0` (`E2`: all line items on the order now have `received >= quantity`) and $(E_3 \lor \neg E_4)$ where $E_3 = \text{allow\_over\_receive}$ and $E_4 = \text{has\_over\_received\_line}$ (`new_received > line.quantity`)
 * **Decision Outcomes:**
   * If $\neg C_1 \lor \neg C_2 \lor \neg C_3 \lor \neg C_4$: **Reject Receipt** (`ValidationError`, transaction rolled back, `StockItem` not created, `line.received` unchanged).
   * If $C_1 \land C_2 \land C_3 \land C_4 \land \neg(C_5 \land C_6)$: **Accept Partial Receipt** (`StockItem` created, `line.received` incremented, `order.status` remains `PLACED (20)`).
@@ -106,11 +106,12 @@ Every requirement is derived directly from InvenTree's official documentation an
     6. `PLACED (20) → ON_HOLD (25)` via `hold_order()` / `hold` endpoint.
     7. `PLACED (20) → COMPLETE (30)` via `complete_order()` / `complete` endpoint (or auto-complete on full receipt).
     8. `PLACED (20) → CANCELLED (40)` via `cancel_order()` / `cancel` endpoint.
-  * **Disallowed Transitions (Must Be Rejected):**
-    * `PENDING (10) → COMPLETE (30)` (cannot complete an unplaced order).
-    * `ON_HOLD (25) → COMPLETE (30)` (cannot complete a held order without placing it first).
-    * `COMPLETE (30) → PLACED (20)`, `COMPLETE (30) → ON_HOLD (25)`, `COMPLETE (30) → CANCELLED (40)` (terminal state).
-    * `CANCELLED (40) → PLACED (20)`, `CANCELLED (40) → ON_HOLD (25)`, `CANCELLED (40) → COMPLETE (30)` (terminal state).
+  * **Disallowed Transitions (Must Be Rejected — At Least One From Every State):**
+    * From `PENDING (10)`: `PENDING (10) → COMPLETE (30)` (cannot complete an unplaced order).
+    * From `PLACED (20)`: `PLACED (20) → PENDING (10)` (cannot revert an issued order back to draft/pending).
+    * From `ON_HOLD (25)`: `ON_HOLD (25) → COMPLETE (30)` and `ON_HOLD (25) → PENDING (10)` (cannot complete or revert a held order without placing it).
+    * From `COMPLETE (30)`: `COMPLETE (30) → PLACED (20)`, `COMPLETE (30) → ON_HOLD (25)`, `COMPLETE (30) → CANCELLED (40)`, `COMPLETE (30) → PENDING (10)` (terminal state).
+    * From `CANCELLED (40)`: `CANCELLED (40) → PLACED (20)`, `CANCELLED (40) → ON_HOLD (25)`, `CANCELLED (40) → COMPLETE (30)`, `CANCELLED (40) → PENDING (10)` (terminal state).
     * Receiving stock (`receive_line_items`) in any state other than `PLACED (20)`.
 
 ### BR-04: Supplier-Part Integrity & Role-Based Access Control (RBAC) Rule

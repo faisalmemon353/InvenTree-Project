@@ -161,7 +161,8 @@ When executed against our initial baseline unit test suite (which tested only ha
 | **M-24** | `ROR_RelationalOperatorMutator` | `BR-02` | `qty_dec >= 1` $\rightarrow$ `qty_dec >= 0` on line 219 | SURVIVED | **Equivalent** | Line 213 `validate_line_item_limits` already raises `ValidationError` if `qty_dec < 1`; thus `qty_dec >= 1` and `qty_dec >= 0` are semantically identical at line 219 | **SURVIVED (EQ)** |
 | **M-25** | `ROR_RelationalOperatorMutator` | `BR-02` | `po.status != COMPLETE (30)` $\rightarrow$ `po.status < 30` on line 240 | SURVIVED | **Equivalent** | Line 217 guarantees `po.status` was `PLACED (20)` entering receipt, and `receive_line_items` can only leave it at `20` or `30`; for $\{20, 30\}$, `status != 30` $\equiv$ `status < 30` | **SURVIVED (EQ)** |
 
-### 3.3 Final Mutation Score Summary
+### 3.3 Final Mutation Score Summary & Windows AST Mutation Engine Architecture
+* **Mutation Runner Tooling (`run_mutation_analysis.py` vs. `mutmut`):** Because standard `mutmut` relies on POSIX `os.fork()` process semantics that are unsupported on native Windows Python 3.13, `tests/team/mutation/run_mutation_analysis.py` implements an AST-based Python mutation engine modeled on `mutmut` / Cosmic Ray that applies standard (`ROR`, `AOR`, `LCR`) and our 3 custom business-rule operators (`CustomOp1..3`) directly to `src/backend/InvenTree/order/po_business_rules.py` and runs `pytest` per mutant with zero escape hatches.
 * **Total Mutants:** `25` (`13` custom business-rule mutants + `12` standard operator mutants)
 * **Killed Mutants:** `23 / 25` (**92.0% Raw Mutation Score**)
 * **Equivalent Mutants:** `2` (`M-24`, `M-25`)
@@ -169,7 +170,14 @@ When executed against our initial baseline unit test suite (which tested only ha
 
 ---
 
-## 4. CI Quality Gate Thresholds & Justification (`.github/workflows/sqe-quality-gate.yml`)
+## 4. CI Quality Gate Thresholds, GitHub Actions Execution & Pull Request Links (`.github/workflows/sqe-quality-gate.yml`)
+
+* **How Static Analysis & Quality Gates Run on GitHub Hosted Runners:** Local full-module static analysis is executed against our local Docker SonarQube Community Edition (`v26.9.0.129388`) container via `tests/team/scripts/run_sonar_scan.py` (Figure 5), while on GitHub Actions cloud runners `.github/workflows/sqe-quality-gate.yml` executes `python tests/team/scripts/verify_cfg_complexity.py` to enforce the exact AST/CFG Cyclomatic Complexity threshold ($V(G) = 14$) on `src/backend/InvenTree/order/models.py` alongside `pytest --cov-fail-under=100`, `run_mutation_analysis.py --min-score 90.0`, and `test_po_workflows_api.py` with zero `continue-on-error` flags. (All 11 unrelated upstream InvenTree workflows were renamed to `*.yaml.disabled` so `SQE Quality Gate` runs deterministically on every PR.)
+* **Mandatory Pull Request Evidence Links:**
+  * **PR #1 (Blocked PR — Red X on `SQE Quality Gate`, Left Open):** `https://github.com/faisalmemon353/InvenTree-Project/pull/1` (`fix/faisal-blocked-pr-demo` $\rightarrow$ `dev`, Figure 8)
+  * **PR #2 (Documented Fix PR — Red X `83552f6` $\rightarrow$ Fix `aab13b6` Green Check $\rightarrow$ Merged):** `https://github.com/faisalmemon353/InvenTree-Project/pull/2` (`fix/faisal-documented-pr-fix` $\rightarrow$ `dev`, Figure 9)
+  * **PR #3 (Area 2 OpenAPI Generator & 33 API Tests — Merged by `Hassan-Zahid110`):** `https://github.com/faisalmemon353/InvenTree-Project/pull/3` (`feat/hassan-openapi-and-api-tests` $\rightarrow$ `dev`, Figure 12)
+  * **PR #4 (Area 3 Playwright E2E, Accessibility & Security — Merged by `Salman-ahmed-2`):** `https://github.com/faisalmemon353/InvenTree-Project/pull/4` (`feat/salman-e2e-usability-security` $\rightarrow$ `dev`, Figure 16)
 
 | Quality Gate Check | Enforced Threshold | Justification from Empirical Evidence |
 | :--- | :---: | :--- |
